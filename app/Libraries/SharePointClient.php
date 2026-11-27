@@ -98,11 +98,18 @@ class SharePointClient
         if ($drives['status'] !== 200) {
             return ['ok' => false, 'reason' => in_array($drives['status'], [401, 403], true) ? 'not_granted' : 'error', 'message' => self::graphError($drives)] + $base;
         }
-        $folderPath = rtrim(rawurldecode($parsed['folder_path']), '/');
+        // Compare paths relative to the site: after a change of the site address
+        // Graph still finds the site by its old path, but reports the libraries
+        // under the new one.
+        $sitePath   = rtrim(rawurldecode((string) parse_url((string) ($site['body']['webUrl'] ?? ''), PHP_URL_PATH)), '/');
+        $folderPath = '/' . trim(substr(rawurldecode($parsed['folder_path']), strlen($parsed['site_path'])), '/');
         $drive      = null;
         $rest       = '';
         foreach ($drives['body']['value'] ?? [] as $candidate) {
             $drivePath = rtrim(rawurldecode((string) parse_url((string) ($candidate['webUrl'] ?? ''), PHP_URL_PATH)), '/');
+            if ($sitePath !== '' && stripos($drivePath, $sitePath . '/') === 0) {
+                $drivePath = substr($drivePath, strlen($sitePath));
+            }
             if ($drivePath !== '' && (strcasecmp($folderPath, $drivePath) === 0 || stripos($folderPath . '/', $drivePath . '/') === 0)
                 && ($drive === null || strlen($drivePath) > strlen($drive['path']))) {
                 $drive = ['id' => $candidate['id'], 'name' => (string) ($candidate['name'] ?? ''), 'path' => $drivePath];
