@@ -218,7 +218,7 @@ class FtpAccounts extends BaseController
                 return redirect()->to($back)->withInput()->with('sp_error', 'Bitte zuerst unter Einstellungen den SharePoint-Upload einschalten.');
             }
             if ($url === '') {
-                return redirect()->to($back)->withInput()->with('sp_error', 'Bitte die Adresse des Zielordners eintragen.');
+                return redirect()->to($back)->withInput()->with('sp_error', 'Bitte die Adresse der Ziel-Bibliothek eintragen.');
             }
             $client = service('sharePoint');
             $folder = $client->resolveFolder($tenant, $url);

@@ -105,7 +105,7 @@
                     <li><span class="state-err">Upload von „<?= esc($spLastFailed['original_name']) ?>“ fehlgeschlagen</span> (<?= (int) $spLastFailed['sp_attempts'] ?> Versuch<?= (int) $spLastFailed['sp_attempts'] === 1 ? '' : 'e' ?>): <?= esc((string) $spLastFailed['sp_error']) ?></li>
                 <?php endif ?>
             </ul>
-            <label>Adresse des Zielordners
+            <label>Adresse der Ziel-Bibliothek (oder eines Ordners darin)
                 <input name="sp_url" maxlength="2048" value="<?= esc(old('sp_url', $account['sp_url'] ?? ''), 'attr') ?>" placeholder="https://firma.sharepoint.com/sites/…"></label>
             <p class="hint">Die Ziel-Bibliothek (oder einen Ordner darin) in SharePoint im Browser öffnen und die Adresse aus der Adressleiste kopieren. Empfohlen ist eine eigene Dokumentbibliothek pro Scan-Eingang; Details in der Hilfe.</p>
             <label>Scans hier löschen, Tage nach erfolgreichem Upload

@@ -24,6 +24,7 @@ class DemoSeed extends BaseCommand
     protected $group       = 'ScanDock';
     protected $name        = 'demo:seed';
     protected $description = 'Resets the demo tenant and fills it with fictitious data.';
+    protected $options     = ['--with-failed-upload' => 'Also mark one scan as failed SharePoint upload (admin banner, for screenshots).'];
 
     private const ADMIN_GROUP = 'd0d0d0d0-0000-4000-8000-000000000001';
     private const GF_GROUP    = 'd0d0d0d0-0000-4000-8000-000000000002';
@@ -129,13 +130,14 @@ class DemoSeed extends BaseCommand
         $count = service('scanStore')->ingestAll();
 
         // Upload the front desk scans; the three oldest count as received
-        // before the upload was switched on, one upload failed.
+        // before the upload was switched on. Optionally one upload failed
+        // (shows the admin banner on every page, so only for screenshots).
         (new \App\Libraries\SharePointUploader())->uploadDue();
         $scans = model(ScanModel::class)->where('ftp_account_id', $front['id'])->orderBy('received_at')->findAll();
         foreach (array_slice($scans, 0, 3) as $scan) {
             model(ScanModel::class)->update($scan['id'], ['sp_status' => null, 'sp_uploaded_at' => null, 'sp_name' => null, 'sp_web_url' => null]);
         }
-        if (isset($scans[3])) {
+        if (isset($scans[3]) && CLI::getOption('with-failed-upload')) {
             model(ScanModel::class)->update($scans[3]['id'], [
                 'sp_status' => 'failed', 'sp_attempts' => 3, 'sp_uploaded_at' => null, 'sp_name' => null, 'sp_web_url' => null,
                 'sp_next_attempt_at' => '2099-12-31 00:00:00', 'sp_error' => 'Der Zielordner existiert nicht mehr.',

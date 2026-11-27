@@ -7,6 +7,7 @@ Playwright installed in /opt/scandock-tools:
 
 <demo ftp file>: "<public account public_id> <ftp user> <ftp password> <id> <private account public_id>"
 (read from the database; never commit it). Run `scandock demo:seed` before and after.
+Screenshots 15-18 show the (simulated) SharePoint upload of the demo tenant.
 """
 import sys, time, subprocess
 from playwright.sync_api import sync_playwright
@@ -32,7 +33,7 @@ with sync_playwright() as p:
     sec = 'details.account:has-text("Kopierer Empfang")'
 
     if MODE == 'main':
-        pg.goto(B + '/scans'); pg.wait_for_load_state('networkidle')
+        pg.goto(B + '/scans'); pg.wait_for_load_state('load'); pg.wait_for_timeout(1500)
         pg.screenshot(path=f'{OUT}/01-uebersicht.png')
         pg.click('.user-menu > summary'); pg.wait_for_timeout(300)
         pg.screenshot(path=f'{OUT}/02-kopfzeile-menue.png', clip={'x': 0, 'y': 0, 'width': 1280, 'height': 330})
@@ -62,8 +63,32 @@ with sync_playwright() as p:
         shot(pg, '#branding', '11-einstellungen-firma.png', 10)
         pg.goto(B + '/admin/journal?category=ftp'); pg.wait_for_load_state('networkidle')
         pg.screenshot(path=f'{OUT}/12-journal.png', clip={'x': 0, 'y': 0, 'width': 1280, 'height': 560})
+        # SharePoint upload
+        pg.goto(B + '/admin/settings'); pg.wait_for_load_state('networkidle')
+        pg.click('#sharepoint button[value="1"]'); pg.wait_for_load_state('networkidle')
+        shot(pg, '#sharepoint', '15-sp-einstellungen.png', 10)
+        pg.goto(B + '/admin/ftp/' + PUB); pg.wait_for_load_state('networkidle')
+        pg.click('#sharepoint button.button'); pg.wait_for_load_state('networkidle')
+        shot(pg, '#sharepoint', '16-sp-scan-eingang.png', 10)
+        # failed upload only for this picture (the banner would appear on every page)
+        subprocess.run(['scandock', 'demo:seed', '--with-failed-upload'], check=True, capture_output=True)
+        ctx.clear_cookies()  # the reseed removed the signed-in demo user
+        pg.goto(B + '/scans'); pg.wait_for_load_state('load'); pg.wait_for_timeout(1500)
+        r = pg.locator(sec + ' article.scan').evaluate_all('els => [els[els.length - 8].getBoundingClientRect().toJSON(), els[els.length - 1].getBoundingClientRect().toJSON(), scrollY]')
+        a, z, sy = r
+        box = {'x': a['left'] - 10, 'y': a['top'] + sy - 10, 'width': z['right'] - a['left'] + 20, 'height': z['bottom'] - a['top'] + 20}
+        pg.screenshot(path=f'{OUT}/17-sp-status.png', full_page=True, clip=box)
+        pg.screenshot(path=f'{OUT}/19-sp-hinweis-fehler.png', clip={'x': 0, 'y': 0, 'width': 1280, 'height': 170})
+        subprocess.run(['scandock', 'demo:seed'], check=True, capture_output=True)
+        ctx.clear_cookies()
+        # the reseed created new inboxes (new IDs): open via the list
+        pg.goto(B + '/admin/ftp'); pg.click('text=Kopierer Geschäftsführung'); pg.wait_for_load_state('networkidle')
+        pg.check('#sharepoint input[name="sp_enabled"]')
+        pg.fill('#sharepoint input[name="sp_url"]', 'https://muster.sharepoint.com/sites/nicht-freigegeben/Scans/Forms/AllItems.aspx')
+        pg.click('#sharepoint button.button'); pg.wait_for_load_state('networkidle')
+        shot(pg, '#sharepoint .flash.warn', '18-sp-freigabe.png', 10)
     elif MODE == 'secret':
-        pg.goto(B + '/scans'); pg.wait_for_load_state('networkidle')
+        pg.goto(B + '/scans'); pg.wait_for_load_state('load'); pg.wait_for_timeout(1500)
         pg.screenshot(path=f'{OUT}/13-clientschluessel-hinweis.png', clip={'x': 0, 'y': 0, 'width': 1280, 'height': 260})
     elif MODE.startswith('setup:'):
         pg.goto(B + '/setup/' + MODE[6:]); pg.wait_for_load_state('networkidle')

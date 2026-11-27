@@ -66,6 +66,10 @@ class SharePointClient
         $base = ['host' => $parsed['host'], 'site_path' => $parsed['site_path']];
 
         if ($this->isDemo($tenant)) {
+            // Sites whose name contains "nicht-freigegeben" show the grant instructions (screenshots).
+            if (stripos($parsed['site_path'], 'nicht-freigegeben') !== false) {
+                return ['ok' => false, 'reason' => 'not_granted', 'message' => 'Die Site wurde nicht gefunden oder ist für ScanDock nicht freigegeben.'] + $base;
+            }
             $folder   = trim(substr($parsed['folder_path'], strlen($parsed['site_path'])), '/');
             $segments = explode('/', $folder);
             if (in_array($segments[0], ['Shared Documents', 'Freigegebene Dokumente'], true)) {
