@@ -41,6 +41,12 @@
 <section class="card" id="sharepoint">
     <h2>SharePoint (inkl. Teams) Upload</h2>
     <p class="hint">Scans können zusätzlich in einen Ordner in SharePoint oder in einem Teams-Kanal hochgeladen werden. Das Ziel wird pro Scan-Eingang festgelegt. Bereits empfangene Scans werden nicht nachträglich hochgeladen.</p>
+    <?php if ($msg = session()->getFlashdata('sp_notice')): ?><div class="flash ok"><?= esc($msg) ?></div><?php endif ?>
+    <?php if ($msg = session()->getFlashdata('sp_error')): ?><div class="flash err"><?= esc($msg) ?></div><?php endif ?>
+    <?php if (! empty($tenant['sp_checked_at'])): ?>
+        <p class="hint">Zuletzt geprüft am <?= esc(date('d.m.Y', strtotime($tenant['sp_checked_at'])) . ' um ' . date('H:i', strtotime($tenant['sp_checked_at']))) ?> Uhr:
+            <?= empty($tenant['sp_check_error']) ? '<span class="state-ok">Berechtigung vorhanden</span>' : '<span class="state-err">' . esc($tenant['sp_check_error']) . '</span>' ?></p>
+    <?php endif ?>
     <?= form_open('admin/settings/sharepoint', ['class' => 'form']) ?>
         <?php if (empty($tenant['sp_enabled'])): ?>
             <p>Status: <strong>ausgeschaltet</strong></p>
@@ -48,8 +54,8 @@
             <button class="button">Prüfen und einschalten</button>
         <?php else: ?>
             <p>Status: <strong>eingeschaltet</strong></p>
-            <input type="hidden" name="sp_enabled" value="0">
-            <button class="button small" onclick="return confirm('SharePoint-Upload ausschalten? Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.')">Ausschalten</button>
+            <button class="button small" name="sp_enabled" value="1">Berechtigung erneut prüfen</button>
+            <button class="button small" name="sp_enabled" value="0" onclick="return confirm('SharePoint-Upload ausschalten? Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.')">Ausschalten</button>
         <?php endif ?>
     <?= form_close() ?>
     <details <?= session()->getFlashdata('sp_help') ? 'open' : '' ?>>
@@ -58,7 +64,7 @@
             <li>In Entra unter <strong>App-Registrierungen → ScanDock → API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Anwendungsberechtigungen</strong> die Berechtigung <strong>Sites.Selected</strong> hinzufügen.</li>
             <li><strong>Administratorzustimmung</strong> für den Mandanten erteilen (Status „Gewährt“).</li>
             <li>Hier „Prüfen und einschalten“ klicken. Eine neue Zustimmung wirkt bei Microsoft manchmal erst nach einigen Minuten.</li>
-            <li>Danach im Scan-Eingang die Adresse des Zielordners eintragen. ScanDock zeigt dort, wie die zugehörige Site für ScanDock freigegeben wird – Sites.Selected erlaubt nur den Zugriff auf ausdrücklich freigegebene Sites.</li>
+            <li>Danach im Scan-Eingang die Adresse der Ziel-Bibliothek eintragen. ScanDock zeigt dort, wie die zugehörige Site für ScanDock freigegeben wird – Sites.Selected erlaubt nur den Zugriff auf ausdrücklich freigegebene Sites.</li>
         </ol>
         <p class="hint">Ausführliche Anleitung: <a href="https://wiki.skit.center/books/scandockpub/chapter/verwaltung-admins" target="_blank" rel="noopener">Hilfe für Admins</a></p>
     </details>

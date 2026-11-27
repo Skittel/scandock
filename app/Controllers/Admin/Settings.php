@@ -159,13 +159,17 @@ class Settings extends BaseController
                 service('audit')->record((int) $tenant['id'], 'settings.sharepoint_off');
             }
 
-            return redirect()->to('admin/settings#sharepoint')->with('notice', 'Der SharePoint-Upload ist ausgeschaltet. Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.');
+            return redirect()->to('admin/settings#sharepoint')->with('sp_notice', 'Der SharePoint-Upload ist ausgeschaltet. Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.');
         }
 
         $check = service('sharePoint')->checkPermission($tenant);
+        model(TenantModel::class)->update($tenant['id'], [
+            'sp_checked_at'  => date('Y-m-d H:i:s'),
+            'sp_check_error' => $check['ok'] ? null : mb_substr((string) $check['message'], 0, 500),
+        ]);
         if (! $check['ok']) {
             return redirect()->to('admin/settings#sharepoint')
-                ->with('error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $check['message'])
+                ->with('sp_error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $check['message'])
                 ->with('sp_help', true);
         }
         if (empty($tenant['sp_enabled'])) {
@@ -173,7 +177,7 @@ class Settings extends BaseController
             service('audit')->record((int) $tenant['id'], 'settings.sharepoint');
         }
 
-        return redirect()->to('admin/settings#sharepoint')->with('notice', 'Die Berechtigung ist vorhanden, der SharePoint-Upload ist eingeschaltet. Das Ziel legen Sie jetzt pro Scan-Eingang fest.');
+        return redirect()->to('admin/settings#sharepoint')->with('sp_notice', 'Die Berechtigung ist vorhanden, der SharePoint-Upload ist eingeschaltet. Das Ziel legen Sie jetzt pro Scan-Eingang fest.');
     }
 
     /**

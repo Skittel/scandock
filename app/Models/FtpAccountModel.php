@@ -15,7 +15,7 @@ class FtpAccountModel extends Model
     protected $useTimestamps = true;
     protected $beforeInsert  = ['assignPublicId'];
     protected $allowedFields = ['public_id', 'tenant_id', 'label', 'visibility', 'username', 'password_hash', 'password_encrypted', 'active',
-        'sp_enabled', 'sp_url', 'sp_site_id', 'sp_drive_id', 'sp_item_id', 'sp_label', 'sp_delete_days'];
+        'sp_enabled', 'sp_url', 'sp_site_id', 'sp_drive_id', 'sp_item_id', 'sp_label', 'sp_delete_days', 'sp_checked_at', 'sp_check_error'];
 
     public function forTenant(int $tenantId): array
     {

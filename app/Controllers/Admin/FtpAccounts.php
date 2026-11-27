@@ -55,6 +55,9 @@ class FtpAccounts extends BaseController
             // The password is shown in plain text only right after it was created.
             'password' => session()->getFlashdata('reveal_password') === $id ? FtpAccountModel::plainPassword($account) : null,
             'members'  => model(FtpAccountMemberModel::class)->forAccount((int) $account['id']),
+            // Last successful and last failed SharePoint upload for the status lines.
+            'spLastDone'   => model(ScanModel::class)->where('ftp_account_id', $account['id'])->where('sp_status', 'done')->orderBy('sp_uploaded_at', 'DESC')->first(),
+            'spLastFailed' => model(ScanModel::class)->where('ftp_account_id', $account['id'])->whereIn('sp_status', ['pending', 'failed'])->where('sp_attempts >', 0)->orderBy('id', 'DESC')->first(),
             'host'     => $config->ftpHost,
             'port'     => $config->ftpPort,
             'tlsPort'  => $config->ftpImplicitTlsPort,
@@ -200,24 +203,32 @@ class FtpAccounts extends BaseController
         $days    = trim((string) $this->request->getPost('sp_delete_days'));
 
         if ($days !== '' && (! ctype_digit($days) || (int) $days < 1 || (int) $days > (int) $tenant['retention_days'])) {
-            return redirect()->to($back)->withInput()->with('error', 'Die Tage bis zum Löschen nach dem Upload müssen zwischen 1 und ' . (int) $tenant['retention_days'] . ' liegen (allgemeine Aufbewahrung) oder leer bleiben.');
+            return redirect()->to($back)->withInput()->with('sp_error', 'Die Tage bis zum Löschen nach dem Upload müssen zwischen 1 und ' . (int) $tenant['retention_days'] . ' liegen (allgemeine Aufbewahrung) oder leer bleiben.');
         }
         $data = ['sp_delete_days' => $days === '' ? null : (int) $days];
 
         if (! $enable) {
+            // Keep a newly entered address, it is checked when the upload is switched on.
             $data['sp_enabled'] = 0;
+            if ($url !== '' && $url !== (string) $account['sp_url']) {
+                $data += ['sp_url' => mb_substr($url, 0, 2048), 'sp_site_id' => null, 'sp_drive_id' => null, 'sp_item_id' => null, 'sp_label' => null, 'sp_checked_at' => null, 'sp_check_error' => null];
+            }
         } else {
             if (empty($tenant['sp_enabled'])) {
-                return redirect()->to($back)->withInput()->with('error', 'Bitte zuerst unter Einstellungen den SharePoint-Upload einschalten.');
+                return redirect()->to($back)->withInput()->with('sp_error', 'Bitte zuerst unter Einstellungen den SharePoint-Upload einschalten.');
             }
             if ($url === '') {
-                return redirect()->to($back)->withInput()->with('error', 'Bitte die Adresse des Zielordners eintragen.');
+                return redirect()->to($back)->withInput()->with('sp_error', 'Bitte die Adresse des Zielordners eintragen.');
             }
             $client = service('sharePoint');
             $folder = $client->resolveFolder($tenant, $url);
             $error  = $folder['ok'] ? $client->testWrite($tenant, $folder['drive_id'], $folder['item_id']) : $folder['message'];
             if ($error !== null) {
-                $redirect = redirect()->to($back)->withInput()->with('error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $error);
+                // Remember the failed check (shown as status), but do not switch on.
+                model(FtpAccountModel::class)->update($account['id'], $data + [
+                    'sp_url' => mb_substr($url, 0, 2048), 'sp_checked_at' => date('Y-m-d H:i:s'), 'sp_check_error' => mb_substr($error, 0, 500),
+                ]);
+                $redirect = redirect()->to($back)->withInput()->with('sp_error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $error);
                 if (! empty($folder['host']) && ($folder['reason'] ?? 'not_granted') === 'not_granted') {
                     $redirect->with('sp_grant', $client::grantCommands($tenant, $folder['host'], $folder['site_path'], $folder['site_id'] ?? null));
                 }
@@ -225,12 +236,14 @@ class FtpAccounts extends BaseController
                 return $redirect;
             }
             $data += [
-                'sp_enabled'  => 1,
-                'sp_url'      => mb_substr($url, 0, 2048),
-                'sp_site_id'  => $folder['site_id'],
-                'sp_drive_id' => $folder['drive_id'],
-                'sp_item_id'  => $folder['item_id'],
-                'sp_label'    => mb_substr($folder['label'], 0, 1024),
+                'sp_enabled'     => 1,
+                'sp_url'         => mb_substr($url, 0, 2048),
+                'sp_site_id'     => $folder['site_id'],
+                'sp_drive_id'    => $folder['drive_id'],
+                'sp_item_id'     => $folder['item_id'],
+                'sp_label'       => mb_substr($folder['label'], 0, 1024),
+                'sp_checked_at'  => date('Y-m-d H:i:s'),
+                'sp_check_error' => null,
             ];
         }
         model(FtpAccountModel::class)->update($account['id'], $data);
@@ -247,9 +260,11 @@ class FtpAccounts extends BaseController
             $audit->record((int) $account['tenant_id'], 'ftp.sharepoint_delete', ['account' => $account['label'], 'old' => $label($oldDays), 'new' => $label($data['sp_delete_days'])]);
         }
 
-        return redirect()->to($back)->with('notice', $enable
-            ? 'Gespeichert. Neue Scans werden nach „' . $data['sp_label'] . '“ hochgeladen.'
-            : 'Gespeichert. Neue Scans dieses Scan-Eingangs werden nicht zu SharePoint hochgeladen.');
+        return redirect()->to($back)->with('sp_notice', match (true) {
+            $enable      => 'Zugriff geprüft, Schreibtest erfolgreich. Neue Scans werden nach „' . $data['sp_label'] . '“ hochgeladen.',
+            $url !== ''  => 'Gespeichert, der Upload ist aber ausgeschaltet. Zum Einschalten das Häkchen setzen und erneut „Prüfen und speichern“ klicken.',
+            default      => 'Gespeichert. Neue Scans dieses Scan-Eingangs werden nicht zu SharePoint hochgeladen.',
+        });
     }
 
     private static function visibilityLabel(string $visibility): string

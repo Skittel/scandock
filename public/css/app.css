@@ -161,3 +161,6 @@ details.account.view-list .list-toolbar { display:flex; }
 .sp-status form.inline { display:inline; }
 .link-button { background:none; border:0; padding:0; color:var(--accent, inherit); text-decoration:underline; cursor:pointer; font:inherit; }
 pre.grant { white-space:pre-wrap; word-break:break-all; background:var(--note); border:1px solid var(--line, var(--badge)); padding:8px 10px; border-radius:6px; font-size:.85rem; }
+.sp-state { list-style:none; margin:4px 0 12px; padding:0; font-size:.9rem; }
+.sp-state li { margin:2px 0; }
+.state-ok { color:var(--ok); } .state-err { color:var(--danger); }

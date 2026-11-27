@@ -86,15 +86,28 @@
         <p class="hint">Der SharePoint-Upload ist für Ihre Firma nicht eingeschaltet. <?= ! empty($account['sp_enabled']) ? 'Die Einstellungen dieses Scan-Eingangs bleiben gespeichert, Uploads pausieren. ' : '' ?>Einschalten unter <a href="/admin/settings#sharepoint">Einstellungen</a>.</p>
     <?php else: ?>
         <?php $grant = session()->getFlashdata('sp_grant') ?>
+        <?php $when = static fn (string $t) => date('d.m.Y', strtotime($t)) . ' um ' . date('H:i', strtotime($t)) . ' Uhr' ?>
+        <?php if ($msg = session()->getFlashdata('sp_notice')): ?><div class="flash ok"><?= esc($msg) ?></div><?php endif ?>
+        <?php if ($msg = session()->getFlashdata('sp_error')): ?><div class="flash err"><?= esc($msg) ?></div><?php endif ?>
         <?= form_open('admin/ftp/' . $account['public_id'] . '/sharepoint', ['class' => 'form']) ?>
             <label class="check"><input type="checkbox" name="sp_enabled" value="1" <?= old('sp_enabled', $account['sp_enabled'] ? '1' : '') === '1' ? 'checked' : '' ?>>
                 <span>Neue Scans dieses Scan-Eingangs zusätzlich zu SharePoint hochladen</span></label>
+            <ul class="sp-state">
+                <li><?= $account['sp_enabled'] ? '<span class="state-ok">●</span> Upload eingeschaltet' . (! empty($account['sp_label']) ? ' nach <strong>' . esc($account['sp_label']) . '</strong>' : '') : '<span class="muted">○</span> Upload ausgeschaltet' ?></li>
+                <?php if (! empty($account['sp_checked_at'])): ?>
+                    <li>Zuletzt geprüft am <?= esc($when($account['sp_checked_at'])) ?>:
+                        <?= empty($account['sp_check_error']) ? '<span class="state-ok">Zugriff OK, Schreibtest erfolgreich</span>' : '<span class="state-err">' . esc($account['sp_check_error']) . '</span>' ?></li>
+                <?php endif ?>
+                <?php if ($spLastDone !== null): ?>
+                    <li>Letzter Upload am <?= esc($when($spLastDone['sp_uploaded_at'])) ?>: <span class="state-ok">OK</span> – <?= ! empty($spLastDone['sp_web_url']) ? '<a href="' . esc($spLastDone['sp_web_url'], 'attr') . '" target="_blank" rel="noopener">' . esc($spLastDone['sp_name']) . '</a>' : esc($spLastDone['sp_name']) ?></li>
+                <?php endif ?>
+                <?php if ($spLastFailed !== null && ($spLastDone === null || $spLastFailed['id'] > $spLastDone['id'])): ?>
+                    <li><span class="state-err">Upload von „<?= esc($spLastFailed['original_name']) ?>“ fehlgeschlagen</span> (<?= (int) $spLastFailed['sp_attempts'] ?> Versuch<?= (int) $spLastFailed['sp_attempts'] === 1 ? '' : 'e' ?>): <?= esc((string) $spLastFailed['sp_error']) ?></li>
+                <?php endif ?>
+            </ul>
             <label>Adresse des Zielordners
                 <input name="sp_url" maxlength="2048" value="<?= esc(old('sp_url', $account['sp_url'] ?? ''), 'attr') ?>" placeholder="https://firma.sharepoint.com/sites/…"></label>
-            <p class="hint">Den Ordner in SharePoint öffnen (in Teams: Kanal → <em>Dateien</em> → <em>In SharePoint öffnen</em>), in den Zielordner wechseln und die Adresse aus der Adressleiste des Browsers kopieren.</p>
-            <?php if (! empty($account['sp_label'])): ?>
-                <p>Aktuelles Ziel: <strong><?= esc($account['sp_label']) ?></strong></p>
-            <?php endif ?>
+            <p class="hint">Die Ziel-Bibliothek (oder einen Ordner darin) in SharePoint im Browser öffnen und die Adresse aus der Adressleiste kopieren. Empfohlen ist eine eigene Dokumentbibliothek pro Scan-Eingang; Details in der Hilfe.</p>
             <label>Scans hier löschen, Tage nach erfolgreichem Upload
                 <input name="sp_delete_days" type="number" min="1" max="<?= (int) $tenant['retention_days'] ?>" value="<?= esc(old('sp_delete_days', $account['sp_delete_days'] ?? ''), 'attr') ?>" placeholder="leer = nach der allgemeinen Aufbewahrung (<?= (int) $tenant['retention_days'] ?> Tage)"></label>
             <p class="hint">Scans, deren Upload nicht geklappt hat, werden nicht vorzeitig gelöscht; für sie gilt die allgemeine Aufbewahrung von <?= (int) $tenant['retention_days'] ?> Tagen. Gleichnamige Dateien in SharePoint werden nicht überschrieben, der neue Scan erhält einen Zähler (z. B. <code>Rechnung_0001.pdf</code>). Löschen in ScanDock löscht nicht in SharePoint und umgekehrt.</p>
