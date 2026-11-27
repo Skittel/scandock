@@ -19,6 +19,7 @@ class ScanModel extends Model
     protected $allowedFields = ['public_id', 
         'tenant_id', 'ftp_account_id', 'original_name', 'stored_name', 'file_ext', 'encrypted', 'size', 'sha256',
         'has_thumbnail', 'received_at',
+        'sp_status', 'sp_attempts', 'sp_next_attempt_at', 'sp_uploaded_at', 'sp_name', 'sp_web_url', 'sp_error',
     ];
 
     protected function assignPublicId(array $data): array

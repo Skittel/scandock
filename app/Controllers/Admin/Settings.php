@@ -8,7 +8,8 @@ use App\Models\UserModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Tenant settings: admin group, retention period and Entra client secret renewal.
+ * Tenant settings: admin group, retention period, Entra client secret renewal
+ * and the SharePoint (incl. Teams) upload.
  */
 class Settings extends BaseController
 {
@@ -141,6 +142,38 @@ class Settings extends BaseController
         service('audit')->record((int) $this->tenant()['id'], 'settings.logo_deleted');
 
         return redirect()->to('admin/settings#branding')->with('notice', 'Das Logo wurde entfernt.');
+    }
+
+    /**
+     * Switches the SharePoint upload on (only after a successful permission
+     * check) or off (uploads pause, the inbox settings are kept).
+     */
+    public function sharePoint(): ResponseInterface
+    {
+        $tenant = $this->tenant();
+        $enable = $this->request->getPost('sp_enabled') === '1';
+
+        if (! $enable) {
+            if (! empty($tenant['sp_enabled'])) {
+                model(TenantModel::class)->update($tenant['id'], ['sp_enabled' => 0]);
+                service('audit')->record((int) $tenant['id'], 'settings.sharepoint_off');
+            }
+
+            return redirect()->to('admin/settings#sharepoint')->with('notice', 'Der SharePoint-Upload ist ausgeschaltet. Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.');
+        }
+
+        $check = service('sharePoint')->checkPermission($tenant);
+        if (! $check['ok']) {
+            return redirect()->to('admin/settings#sharepoint')
+                ->with('error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $check['message'])
+                ->with('sp_help', true);
+        }
+        if (empty($tenant['sp_enabled'])) {
+            model(TenantModel::class)->update($tenant['id'], ['sp_enabled' => 1]);
+            service('audit')->record((int) $tenant['id'], 'settings.sharepoint');
+        }
+
+        return redirect()->to('admin/settings#sharepoint')->with('notice', 'Die Berechtigung ist vorhanden, der SharePoint-Upload ist eingeschaltet. Das Ziel legen Sie jetzt pro Scan-Eingang fest.');
     }
 
     /**

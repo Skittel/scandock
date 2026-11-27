@@ -14,7 +14,7 @@ class TenantModel extends Model
     protected $useTimestamps  = true;
     protected $allowedFields  = [
         'slug', 'name', 'logo_file', 'status', 'setup_token_hash', 'setup_token_encrypted', 'entra_tenant_id', 'entra_client_id',
-        'entra_client_secret', 'entra_secret_expires_at', 'storage_key', 'admin_group_id', 'retention_days',
+        'entra_client_secret', 'entra_secret_expires_at', 'storage_key', 'admin_group_id', 'retention_days', 'sp_enabled',
     ];
 
     public function findBySlug(string $slug): ?array

@@ -50,6 +50,8 @@ $routes->group('admin', ['filter' => ['tenant', 'auth', 'admin'], 'namespace' =>
     $routes->get('ftp/(:pid)/password', 'FtpAccounts::revealPassword/$1');
     $routes->post('ftp/(:pid)/toggle', 'FtpAccounts::toggle/$1');
     $routes->post('ftp/(:pid)/visibility', 'FtpAccounts::visibility/$1');
+    $routes->post('ftp/(:pid)/sharepoint', 'FtpAccounts::sharePoint/$1');
+    $routes->post('scans/(:pid)/sharepoint-retry', 'ScanUploads::retry/$1');
     $routes->get('directory', 'Directory::search');
     $routes->post('ftp/(:pid)/delete', 'FtpAccounts::delete/$1');
     $routes->post('ftp/(:pid)/members', 'FtpAccounts::addMember/$1');
@@ -58,6 +60,7 @@ $routes->group('admin', ['filter' => ['tenant', 'auth', 'admin'], 'namespace' =>
     $routes->get('settings', 'Settings::index');
     $routes->post('settings', 'Settings::save');
     $routes->post('settings/secret', 'Settings::renewSecret');
+    $routes->post('settings/sharepoint', 'Settings::sharePoint');
     $routes->post('settings/branding', 'Settings::saveBranding');
     $routes->post('settings/logo/delete', 'Settings::deleteLogo');
 });

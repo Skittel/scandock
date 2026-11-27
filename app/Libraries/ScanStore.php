@@ -266,6 +266,22 @@ class ScanStore
             }
         }
 
+        // Scans uploaded to SharePoint: delete here after the days set per inbox.
+        foreach (model(FtpAccountModel::class)->where('sp_delete_days IS NOT NULL')->findAll() as $account) {
+            $cutoff = date('Y-m-d H:i:s', strtotime('-' . (int) $account['sp_delete_days'] . ' days'));
+            $scans  = model(ScanModel::class)->where('ftp_account_id', $account['id'])->where('sp_status', 'done')
+                ->where('sp_uploaded_at <', $cutoff)->findAll();
+            foreach ($scans as $scan) {
+                $this->delete($scan);
+                service('audit')->record((int) $scan['tenant_id'], 'scan.expired_sharepoint', [
+                    'file'    => $scan['original_name'],
+                    'account' => $account['label'],
+                    'days'    => (int) $account['sp_delete_days'],
+                ], 'System');
+                $count++;
+            }
+        }
+
         return $count;
     }
 
@@ -379,6 +395,11 @@ class ScanStore
             'has_thumbnail'  => 0,
             'received_at'    => date('Y-m-d H:i:s', filemtime($path)),
         ];
+        // Scans of inboxes with SharePoint upload are queued for the uploader.
+        if ($this->sharePointActive($account)) {
+            $scan['sp_status']          = 'pending';
+            $scan['sp_next_attempt_at'] = date('Y-m-d H:i:s');
+        }
 
         $dir = $this->tenantDirectory((int) $account['tenant_id']);
         if (! is_dir($dir)) {
@@ -433,6 +454,20 @@ class ScanStore
         ], 'System (FTP)');
 
         return true;
+    }
+
+    /**
+     * Whether new scans of this inbox are uploaded to SharePoint (switched on
+     * for the tenant and for the inbox, with a resolved target folder).
+     */
+    private function sharePointActive(array $account): bool
+    {
+        if (empty($account['sp_enabled']) || empty($account['sp_item_id'])) {
+            return false;
+        }
+        $tenant = model(TenantModel::class)->find($account['tenant_id']);
+
+        return ! empty($tenant['sp_enabled']);
     }
 
     /**

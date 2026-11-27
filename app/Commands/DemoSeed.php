@@ -5,6 +5,7 @@ namespace App\Commands;
 use App\Models\AuditLogModel;
 use App\Models\FtpAccountMemberModel;
 use App\Models\FtpAccountModel;
+use App\Models\ScanModel;
 use App\Models\ScanRejectionModel;
 use App\Models\TenantModel;
 use App\Models\UserModel;
@@ -59,6 +60,7 @@ class DemoSeed extends BaseCommand
             'entra_secret_expires_at' => date('Y-m-d', strtotime('+700 days')),
             'admin_group_id'          => self::ADMIN_GROUP,
             'retention_days'          => 30,
+            'sp_enabled'              => 1,
         ]);
         $tenant = $tenants->find($id);
         $this->storeLogo($tenant);
@@ -87,7 +89,7 @@ class DemoSeed extends BaseCommand
         $audit->record($id, 'tenant.setup_completed', [], $anna);
         $audit->record($id, 'settings.admin_group', ['old' => 'keine (alle sind Admins)', 'new' => self::ADMIN_GROUP], $anna);
 
-        // --- devices
+        // --- scan inboxes
         $manager = service('ftpAccountManager');
         $front   = $manager->create($tenant, 'Kopierer Empfang', 'public');
         $gf      = $manager->create($tenant, 'Kopierer Geschäftsführung', 'private');
@@ -99,6 +101,18 @@ class DemoSeed extends BaseCommand
             'member_oid' => 'd0d0d0d0-0000-4000-8000-100000000001', 'label' => 'Anna Admin']);
         $audit->record($id, 'ftp.member_added', ['account' => 'Kopierer Geschäftsführung', 'type' => 'Gruppe', 'member' => 'Geschäftsführung'], $anna);
         $audit->record($id, 'ftp.member_added', ['account' => 'Kopierer Geschäftsführung', 'type' => 'Person', 'member' => 'Anna Admin (anna.admin@muster-gmbh.example)'], $anna);
+
+        // --- SharePoint upload for the front desk inbox (simulated for the demo)
+        $spUrl  = 'https://muster.sharepoint.com/sites/Verwaltung/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FVerwaltung%2FShared%20Documents%2FEingang%20Scans';
+        $folder = service('sharePoint')->resolveFolder($tenant, $spUrl);
+        model(FtpAccountModel::class)->update($front['id'], [
+            'sp_enabled' => 1, 'sp_url' => $spUrl, 'sp_site_id' => $folder['site_id'], 'sp_drive_id' => $folder['drive_id'],
+            'sp_item_id' => $folder['item_id'], 'sp_label' => $folder['label'], 'sp_delete_days' => 14,
+        ]);
+        $front = model(FtpAccountModel::class)->find($front['id']);
+        $audit->record($id, 'settings.sharepoint', [], $anna);
+        $audit->record($id, 'ftp.sharepoint', ['account' => 'Kopierer Empfang', 'target' => $folder['label']], $anna);
+        $audit->record($id, 'ftp.sharepoint_delete', ['account' => 'Kopierer Empfang', 'old' => 'nie (allgemeine Aufbewahrung)', 'new' => '14 Tage'], $anna);
 
         // --- scans: copy demo PDFs into the upload directories and import them
         $pdfs = glob(ROOTPATH . 'resources/demo/pdfs/*.pdf') ?: [];
@@ -114,7 +128,22 @@ class DemoSeed extends BaseCommand
         touch($manager->incomingDirectory((int) $front['id']) . '/Notizen.docx', time() - 60);
         $count = service('scanStore')->ingestAll();
 
-        CLI::write('Demo tenant reset: 3 users, 2 devices, ' . $count . ' scans, 1 rejected file.', 'green');
+        // Upload the front desk scans; the three oldest count as received
+        // before the upload was switched on, one upload failed.
+        (new \App\Libraries\SharePointUploader())->uploadDue();
+        $scans = model(ScanModel::class)->where('ftp_account_id', $front['id'])->orderBy('received_at')->findAll();
+        foreach (array_slice($scans, 0, 3) as $scan) {
+            model(ScanModel::class)->update($scan['id'], ['sp_status' => null, 'sp_uploaded_at' => null, 'sp_name' => null, 'sp_web_url' => null]);
+        }
+        if (isset($scans[3])) {
+            model(ScanModel::class)->update($scans[3]['id'], [
+                'sp_status' => 'failed', 'sp_attempts' => 3, 'sp_uploaded_at' => null, 'sp_name' => null, 'sp_web_url' => null,
+                'sp_next_attempt_at' => '2099-12-31 00:00:00', 'sp_error' => 'Der Zielordner existiert nicht mehr.',
+            ]);
+            $audit->record($id, 'scan.sharepoint_failed', ['file' => $scans[3]['original_name'], 'account' => 'Kopierer Empfang', 'reason' => 'Der Zielordner existiert nicht mehr.'], 'System');
+        }
+
+        CLI::write('Demo tenant reset: 3 users, 2 scan inboxes (1 with SharePoint), ' . $count . ' scans, 1 rejected file.', 'green');
 
         return EXIT_SUCCESS;
     }

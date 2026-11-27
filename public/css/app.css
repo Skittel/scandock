@@ -153,3 +153,11 @@ details.account.view-list .list-toolbar { display:flex; }
 .secret-toggle .eye-off[hidden] { display:none; }
 /* Member picker: the input fills the space next to the button */
 .form.row .picker input:not([type=radio]):not([type=checkbox]) { width:100%; max-width:none; flex:none; }
+
+/* SharePoint upload state per scan */
+.sp-status { display:block; font-size:.8rem; color:var(--muted); margin-top:2px; }
+.sp-status.sp-done a { color:inherit; }
+.sp-status.sp-failed { color:var(--warn); }
+.sp-status form.inline { display:inline; }
+.link-button { background:none; border:0; padding:0; color:var(--accent, inherit); text-decoration:underline; cursor:pointer; font:inherit; }
+pre.grant { white-space:pre-wrap; word-break:break-all; background:var(--note); border:1px solid var(--line, var(--badge)); padding:8px 10px; border-radius:6px; font-size:.85rem; }

@@ -38,6 +38,32 @@
     <?= form_close() ?>
 </section>
 
+<section class="card" id="sharepoint">
+    <h2>SharePoint (inkl. Teams) Upload</h2>
+    <p class="hint">Scans können zusätzlich in einen Ordner in SharePoint oder in einem Teams-Kanal hochgeladen werden. Das Ziel wird pro Scan-Eingang festgelegt. Bereits empfangene Scans werden nicht nachträglich hochgeladen.</p>
+    <?= form_open('admin/settings/sharepoint', ['class' => 'form']) ?>
+        <?php if (empty($tenant['sp_enabled'])): ?>
+            <p>Status: <strong>ausgeschaltet</strong></p>
+            <input type="hidden" name="sp_enabled" value="1">
+            <button class="button">Prüfen und einschalten</button>
+        <?php else: ?>
+            <p>Status: <strong>eingeschaltet</strong></p>
+            <input type="hidden" name="sp_enabled" value="0">
+            <button class="button small" onclick="return confirm('SharePoint-Upload ausschalten? Noch nicht hochgeladene Scans warten, bis er wieder eingeschaltet wird.')">Ausschalten</button>
+        <?php endif ?>
+    <?= form_close() ?>
+    <details <?= session()->getFlashdata('sp_help') ? 'open' : '' ?>>
+        <summary>Was muss in Microsoft 365 eingerichtet sein?</summary>
+        <ol class="hint">
+            <li>In Entra unter <strong>App-Registrierungen → ScanDock → API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Anwendungsberechtigungen</strong> die Berechtigung <strong>Sites.Selected</strong> hinzufügen.</li>
+            <li><strong>Administratorzustimmung</strong> für den Mandanten erteilen (Status „Gewährt“).</li>
+            <li>Hier „Prüfen und einschalten“ klicken. Eine neue Zustimmung wirkt bei Microsoft manchmal erst nach einigen Minuten.</li>
+            <li>Danach im Scan-Eingang die Adresse des Zielordners eintragen. ScanDock zeigt dort, wie die zugehörige Site für ScanDock freigegeben wird – Sites.Selected erlaubt nur den Zugriff auf ausdrücklich freigegebene Sites.</li>
+        </ol>
+        <p class="hint">Ausführliche Anleitung: <a href="https://wiki.skit.center/books/scandockpub/chapter/verwaltung-admins" target="_blank" rel="noopener">Hilfe für Admins</a></p>
+    </details>
+</section>
+
 <section class="card" id="secret">
     <h2>Geheimer Clientschlüssel (Entra)</h2>
     <?php if (empty($tenant['entra_secret_expires_at'])): ?>

@@ -12,7 +12,7 @@
 <p class="hint">Scans werden nach <?= $expires ?> Tagen automatisch gelöscht.</p>
 
 <?php if ($sections === []): ?>
-    <div class="card"><p>Ihnen ist noch kein Gerät zugeordnet. Bitte wenden Sie sich an Ihren Administrator.</p></div>
+    <div class="card"><p>Ihnen ist noch kein Scan-Eingang zugeordnet. Bitte wenden Sie sich an Ihren Administrator.</p></div>
 <?php else: ?>
 <div class="accordion" data-save-url="<?= esc(site_url('scans/collapsed'), 'attr') ?>" data-view-url="<?= esc(site_url('scans/view'), 'attr') ?>" data-status-url="<?= esc(site_url('scans/status'), 'attr') ?>">
     <?php foreach ($sections as $section): $account = $section['account']; $id = (int) $account['id']; $isList = in_array($id, $listViews, true); ?>
@@ -20,6 +20,7 @@
         <summary>
             <span class="title"><?= esc($account['label']) ?></span>
             <span class="badge"><?= $account['visibility'] === 'public' ? 'öffentlich' : 'privat' ?></span>
+            <?php if (! empty($account['sp_enabled']) && ! empty($tenant['sp_enabled'])): ?><span class="badge" title="<?= esc('Neue Scans werden nach „' . $account['sp_label'] . '“ hochgeladen', 'attr') ?>">SharePoint</span><?php endif ?>
             <span class="view-switch" role="group" aria-label="Ansicht">
                 <button type="button" class="icon-button" data-view="grid" title="Vorschau" aria-label="Vorschau" aria-pressed="<?= $isList ? 'false' : 'true' ?>">
                     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></g></svg>
@@ -64,6 +65,7 @@
                     <div class="meta">
                         <strong title="<?= esc($scan['original_name'], 'attr') ?>"><?= esc($scan['original_name']) ?></strong>
                         <small><?= esc(date('d.m.Y H:i', strtotime($scan['received_at']))) ?> · <?= number_to_size($scan['size'], 1, 'de') ?></small>
+                        <?= view('scans/_sharepoint', ['scan' => $scan, 'account' => $account, 'isAdmin' => $isAdmin]) ?>
                     </div>
                     <div class="actions">
                         <a class="button small" href="/scans/<?= esc($scan['public_id']) ?>/download">Herunterladen</a>
@@ -106,7 +108,8 @@
                                 <?php if ($scan['has_thumbnail']): ?><img src="/scans/<?= esc($scan['public_id']) ?>/thumbnail" alt="" loading="lazy"><?php else: ?><span class="type"><?= esc(strtoupper($scan['file_ext'] ?? 'pdf')) ?></span><?php endif ?>
                             </a>
                         </td>
-                        <td><a class="name" href="/scans/<?= esc($scan['public_id']) ?>/view" target="_blank" rel="noopener" title="<?= esc($scan['original_name'], 'attr') ?>"><?= esc($scan['original_name']) ?></a></td>
+                        <td><a class="name" href="/scans/<?= esc($scan['public_id']) ?>/view" target="_blank" rel="noopener" title="<?= esc($scan['original_name'], 'attr') ?>"><?= esc($scan['original_name']) ?></a>
+                            <?= view('scans/_sharepoint', ['scan' => $scan, 'account' => $account, 'isAdmin' => $isAdmin]) ?></td>
                         <td><?= esc(date('d.m.Y H:i', strtotime($scan['received_at']))) ?></td>
                         <td class="col-size"><?= number_to_size($scan['size'], 1, 'de') ?></td>
                         <td class="col-actions">

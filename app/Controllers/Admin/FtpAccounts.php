@@ -10,8 +10,9 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Admin pages for FTP accounts: credentials, visibility (public/private) and
- * the users/groups that may see the scans of private accounts.
+ * Admin pages for scan inboxes (internally: FTP accounts): credentials,
+ * visibility (public/private), the users/groups that may see the scans of
+ * private inboxes and the optional upload to a SharePoint folder.
  */
 class FtpAccounts extends BaseController
 {
@@ -40,7 +41,7 @@ class FtpAccounts extends BaseController
         service('audit')->record((int) $account['tenant_id'], 'ftp.created', ['account' => $label, 'visibility' => self::visibilityLabel($visibility)]);
 
         return redirect()->to('admin/ftp/' . $account['public_id'])
-            ->with('notice', 'Das FTP-Konto wurde angelegt.')
+            ->with('notice', 'Der Scan-Eingang wurde angelegt.')
             ->with('reveal_password', $account['public_id']);
     }
 
@@ -89,7 +90,7 @@ class FtpAccounts extends BaseController
         model(FtpAccountModel::class)->update($account['id'], ['active' => $account['active'] ? 0 : 1]);
         service('audit')->record((int) $account['tenant_id'], $account['active'] ? 'ftp.deactivated' : 'ftp.activated', ['account' => $account['label']]);
 
-        return redirect()->to('admin/ftp/' . $id)->with('notice', $account['active'] ? 'Konto gesperrt.' : 'Konto aktiviert.');
+        return redirect()->to('admin/ftp/' . $id)->with('notice', $account['active'] ? 'Scan-Eingang gesperrt.' : 'Scan-Eingang aktiviert.');
     }
 
     public function visibility(string $id): ResponseInterface
@@ -106,8 +107,8 @@ class FtpAccounts extends BaseController
         }
 
         return redirect()->to('admin/ftp/' . $id)->with('notice', $visibility === 'public'
-            ? 'Das Konto ist jetzt öffentlich: Alle Benutzer sehen die Scans.'
-            : 'Das Konto ist jetzt privat: Nur die eingetragenen Personen und Gruppen sehen die Scans.');
+            ? 'Der Scan-Eingang ist jetzt öffentlich: Alle Benutzer sehen die Scans.'
+            : 'Der Scan-Eingang ist jetzt privat: Nur die eingetragenen Personen und Gruppen sehen die Scans.');
     }
 
     public function delete(string $id): ResponseInterface
@@ -117,7 +118,7 @@ class FtpAccounts extends BaseController
         service('ftpAccountManager')->delete($account);
         service('audit')->record((int) $account['tenant_id'], 'ftp.deleted', ['account' => $account['label'], 'scans' => $scans]);
 
-        return redirect()->to('admin/ftp')->with('notice', 'Das FTP-Konto und seine Scans wurden gelöscht.');
+        return redirect()->to('admin/ftp')->with('notice', 'Der Scan-Eingang und seine Scans wurden gelöscht.');
     }
 
     public function addMember(string $id): ResponseInterface
@@ -183,6 +184,72 @@ class FtpAccounts extends BaseController
         }
 
         return redirect()->to('admin/ftp/' . $id)->with('notice', 'Berechtigung entfernt.');
+    }
+
+    /**
+     * Saves the SharePoint upload of an inbox. The folder address is resolved
+     * to IDs and writing is tested before the upload is switched on.
+     */
+    public function sharePoint(string $id): ResponseInterface
+    {
+        $account = $this->findAccount($id);
+        $tenant  = $this->tenant();
+        $back    = 'admin/ftp/' . $id . '#sharepoint';
+        $enable  = $this->request->getPost('sp_enabled') === '1';
+        $url     = trim((string) $this->request->getPost('sp_url'));
+        $days    = trim((string) $this->request->getPost('sp_delete_days'));
+
+        if ($days !== '' && (! ctype_digit($days) || (int) $days < 1 || (int) $days > (int) $tenant['retention_days'])) {
+            return redirect()->to($back)->withInput()->with('error', 'Die Tage bis zum Löschen nach dem Upload müssen zwischen 1 und ' . (int) $tenant['retention_days'] . ' liegen (allgemeine Aufbewahrung) oder leer bleiben.');
+        }
+        $data = ['sp_delete_days' => $days === '' ? null : (int) $days];
+
+        if (! $enable) {
+            $data['sp_enabled'] = 0;
+        } else {
+            if (empty($tenant['sp_enabled'])) {
+                return redirect()->to($back)->withInput()->with('error', 'Bitte zuerst unter Einstellungen den SharePoint-Upload einschalten.');
+            }
+            if ($url === '') {
+                return redirect()->to($back)->withInput()->with('error', 'Bitte die Adresse des Zielordners eintragen.');
+            }
+            $client = service('sharePoint');
+            $folder = $client->resolveFolder($tenant, $url);
+            $error  = $folder['ok'] ? $client->testWrite($tenant, $folder['drive_id'], $folder['item_id']) : $folder['message'];
+            if ($error !== null) {
+                $redirect = redirect()->to($back)->withInput()->with('error', 'Der SharePoint-Upload wurde nicht eingeschaltet: ' . $error);
+                if (! empty($folder['host']) && ($folder['reason'] ?? 'not_granted') === 'not_granted') {
+                    $redirect->with('sp_grant', $client::grantCommands($tenant, $folder['host'], $folder['site_path'], $folder['site_id'] ?? null));
+                }
+
+                return $redirect;
+            }
+            $data += [
+                'sp_enabled'  => 1,
+                'sp_url'      => mb_substr($url, 0, 2048),
+                'sp_site_id'  => $folder['site_id'],
+                'sp_drive_id' => $folder['drive_id'],
+                'sp_item_id'  => $folder['item_id'],
+                'sp_label'    => mb_substr($folder['label'], 0, 1024),
+            ];
+        }
+        model(FtpAccountModel::class)->update($account['id'], $data);
+
+        $audit = service('audit');
+        if ($enable && (empty($account['sp_enabled']) || $account['sp_item_id'] !== $data['sp_item_id'])) {
+            $audit->record((int) $account['tenant_id'], 'ftp.sharepoint', ['account' => $account['label'], 'target' => $data['sp_label']]);
+        } elseif (! $enable && ! empty($account['sp_enabled'])) {
+            $audit->record((int) $account['tenant_id'], 'ftp.sharepoint_off', ['account' => $account['label']]);
+        }
+        $oldDays = $account['sp_delete_days'] === null ? null : (int) $account['sp_delete_days'];
+        if ($oldDays !== $data['sp_delete_days']) {
+            $label = static fn (?int $d) => $d === null ? 'nie (allgemeine Aufbewahrung)' : $d . ' Tage';
+            $audit->record((int) $account['tenant_id'], 'ftp.sharepoint_delete', ['account' => $account['label'], 'old' => $label($oldDays), 'new' => $label($data['sp_delete_days'])]);
+        }
+
+        return redirect()->to($back)->with('notice', $enable
+            ? 'Gespeichert. Neue Scans werden nach „' . $data['sp_label'] . '“ hochgeladen.'
+            : 'Gespeichert. Neue Scans dieses Scan-Eingangs werden nicht zu SharePoint hochgeladen.');
     }
 
     private static function visibilityLabel(string $visibility): string

@@ -71,6 +71,9 @@ abstract class BaseController extends Controller
             'ftpBlocked'      => self::ftpBlocked(),
             'groupsStale'     => $user !== null && UserModel::groupsStale($user),
             'everyoneIsAdmin' => $isAdmin && $tenant !== null && empty($tenant['admin_group_id']),
+            'spFailed'        => $isAdmin && $tenant !== null && ! empty($tenant['sp_enabled'])
+                ? model(\App\Models\ScanModel::class)->where('tenant_id', $tenant['id'])->where('sp_status', 'failed')->countAllResults()
+                : 0,
         ]);
     }
 

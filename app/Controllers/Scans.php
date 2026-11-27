@@ -15,7 +15,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 class Scans extends BaseController
 {
     /**
-     * Scan list grouped by FTP account (one collapsible section per account).
+     * Scan list grouped by scan inbox (one collapsible section per inbox).
      */
     public function index(): string
     {
@@ -58,7 +58,7 @@ class Scans extends BaseController
         $accountIds = service('scanAccess')->visibleAccountIds($tenant, $this->currentUser());
         $pending    = service('scanStore')->pendingUploads($accountIds);
         $latest     = $accountIds === [] ? null : model(ScanModel::class)
-            ->select('COUNT(*) AS n, MAX(id) AS max_id')
+            ->select("COUNT(*) AS n, MAX(id) AS max_id, SUM(sp_status = 'done') AS sp_done, SUM(sp_status = 'failed') AS sp_failed")
             ->where('tenant_id', $tenant['id'])->whereIn('ftp_account_id', $accountIds)
             ->where('deleted_at', null)
             ->get()->getRowArray();

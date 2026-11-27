@@ -36,7 +36,7 @@
         <summary title="<?= esc($user['name'], 'attr') ?>"><?= esc($user['upn'] !== '' ? $user['upn'] : $user['name']) ?></summary>
         <div class="menu">
             <?php if (! empty($isAdmin)): ?>
-                <a href="/admin/ftp">FTP-Konten</a>
+                <a href="/admin/ftp">Scan-Eingänge</a>
                 <a href="/admin/settings">Einstellungen</a>
                 <a href="/admin/journal">Journal</a>
                 <hr>
@@ -64,6 +64,9 @@
     <?php endif ?>
     <?php if (! empty($groupsStale)): ?>
         <div class="flash warn">Ihre Gruppenmitgliedschaften konnten nicht bei Microsoft aktualisiert werden. Rechte über Gruppen sind deshalb vorübergehend nicht aktiv. <a href="/auth/login">Neu anmelden</a></div>
+    <?php endif ?>
+    <?php if (! empty($spFailed)): ?>
+        <div class="flash warn"><?= $spFailed === 1 ? '1 Scan konnte' : $spFailed . ' Scans konnten' ?> nicht zu SharePoint hochgeladen werden. ScanDock versucht es automatisch weiter; die Ursache steht beim Scan und im <a href="/admin/journal">Journal</a>. Häufige Gründe: Zielordner gelöscht, Freigabe der Site entfernt, Clientschlüssel abgelaufen.</div>
     <?php endif ?>
     <?php if (! empty($everyoneIsAdmin)): ?>
         <div class="flash warn">Es ist keine Admin-Gruppe festgelegt: <strong>Jeder angemeldete Benutzer hat Admin-Rechte.</strong> <a href="/admin/settings">Admin-Gruppe festlegen</a></div>

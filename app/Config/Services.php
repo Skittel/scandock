@@ -119,4 +119,13 @@ class Services extends BaseService
 
         return new \App\Libraries\ScanAccess();
     }
+
+    public static function sharePoint(bool $getShared = true): \App\Libraries\SharePointClient
+    {
+        if ($getShared) {
+            return static::getSharedInstance('sharePoint');
+        }
+
+        return new \App\Libraries\SharePointClient();
+    }
 }
